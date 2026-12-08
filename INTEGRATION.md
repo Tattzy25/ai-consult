@@ -35,10 +35,6 @@ a global bridge:
 // wherever a tool result arrives:
 window.LiveCommerce?.ingest(rawToolResult);
 
-// optional hint when you know the source call:
-window.LiveCommerce?.ingest(rawToolResult, { view: 'cartConfirm' }); // e.g. after add_to_cart
-```
-
 The generic router (`commerce/route.ts`) decides the surface from **shape + merchant
 hints**, not tool names: discovery list → shelf · single product → detail · cart-like →
 cart/confirmation · continuation/embed url → checkout · order id → completion ·

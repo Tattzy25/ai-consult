@@ -17,7 +17,7 @@ const VIEW_HINTS: Record<string, View> = {
   discovery: 'discovery', search: 'discovery', results: 'discovery', catalog: 'discovery',
   collection: 'discovery', collections: 'discovery', recommendations: 'discovery', shelf: 'discovery',
   product: 'detail', detail: 'detail', productdetail: 'detail', pdp: 'detail', productcard: 'detail',
-  cartconfirm: 'cartConfirm', cartconfirmation: 'cartConfirm', addtocart: 'cartConfirm', addtocartresult: 'cartConfirm',
+  cartconfirm: 'cart', cartconfirmation: 'cart', addtocart: 'cart', addtocartresult: 'cart',
   cart: 'cart', cartstate: 'cart', bag: 'cart',
   checkout: 'checkout', checkoutcontinuation: 'checkout', embeddedcheckout: 'checkout',
   complete: 'complete', completion: 'complete', order: 'complete', ordercomplete: 'complete',
@@ -62,7 +62,7 @@ export function routeResult(raw: Raw, hint?: { view?: View }): RoutedResult {
   if (cartish) {
     const confirmish = has(raw, ['added', 'added_item', 'confirmation', 'confirmed', 'success', 'line_added']) ||
       /added|confirmed|success/i.test(String(pick(raw, ['status', 'message'], false) ?? ''));
-    return fill(base, confirmish ? 'cartConfirm' : 'cart');
+    return fill(base, 'cart');
   }
 
   const single = pickShallow(raw, ['product', 'item', 'product_detail', 'detail']);
@@ -90,7 +90,6 @@ function fill(base: RoutedResult, view: View): RoutedResult {
       r.product = normalizeProduct(single && typeof single === 'object' ? single : list[0] ? list[0].raw : base.raw);
       break;
     }
-    case 'cartConfirm':
     case 'cart':
       r.cart = resolveCart(base.raw);
       break;

@@ -10,23 +10,30 @@ import { useGeminiLive } from './hooks/useGeminiLive';
 import { SYSTEM_MESSAGE_SETTINGS } from './lib/SystemMessage';
 import { LiveCommerce, type LiveCommerceHandle, type CommerceIntent } from '../commerce';
 
+function unwrapMcpPayload(rpcResponse: any) {
+  const text = rpcResponse?.result?.content?.[0]?.text;
+  if (typeof text === 'string') {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return { message: text };
+    }
+  }
+  return rpcResponse?.result ?? rpcResponse;
+}
+
 export default function App() {
   const stageRef = useRef<HTMLDivElement>(null);
   const phoneIconRef = useRef<PhoneCallIconHandle>(null);
   const commerceRef = useRef<LiveCommerceHandle>(null);
 
   const handleCommerceIntent = (i: CommerceIntent) => {
-    switch (i.type) {
-      case 'add_to_cart':     return console.log('Calling tool: add_to_cart', { product: i.raw, variant: i.variantRaw, options: i.selectedOptions });
-      case 'update_qty':      return console.log('Calling tool: update_cart', { line: i.lineRaw, quantity: i.qty });
-      case 'remove_line':    return console.log('Calling tool: update_cart', { line: i.lineRaw, remove: true });
-      case 'refresh_cart':    return console.log('Calling tool: get_cart', {});
-      case 'checkout':        return console.log('Calling tool: start_checkout', { cart: i.cartRaw });
-      case 'checkout_action': return console.log('Calling tool: checkout_action', { action: i.actionRaw });
-      case 'select_product':
-      case 'open_cart':
-      case 'continue_browsing':
-      case 'close':           return;
+    if (
+      i.type === 'checkout_action' &&
+      i.actionRaw?.type === 'open_external' &&
+      i.actionRaw?.url
+    ) {
+      window.open(i.actionRaw.url, '_blank', 'noopener,noreferrer');
     }
   };
 
@@ -44,7 +51,11 @@ export default function App() {
     disconnect,
     toggleMute,
     flipCamera,
-  } = useGeminiLive(SYSTEM_MESSAGE_SETTINGS);
+  } = useGeminiLive(SYSTEM_MESSAGE_SETTINGS, (toolName, result) => {
+    if (toolName === 'tools_call') {
+      commerceRef.current?.ingest(unwrapMcpPayload(result));
+    }
+  });
 
   React.useEffect(() => {
     if (status === "connecting") {
