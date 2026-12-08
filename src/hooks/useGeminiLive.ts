@@ -8,7 +8,33 @@ import {
 } from "../lib/mcpTools";
 
 const TOKEN_ENDPOINT = "/api/token";
-const MODEL_NAME = "gemini-4-live";
+const MODEL_NAME = "gemini-3.8-live";
+
+function trimForModel(toolName: string, raw: unknown): unknown {
+  if (toolName !== "tools_call" || !raw || typeof raw !== "object") return raw;
+  const rpc = raw as { result?: { structuredContent?: Record<string, unknown>; content?: Array<{ text?: string }> } };
+  const payload = rpc.result?.structuredContent
+    ? { ...rpc.result.structuredContent }
+    : rpc.result?.content?.[0]?.text
+      ? JSON.parse(rpc.result.content[0].text)
+      : raw;
+
+  if (payload && typeof payload === "object") {
+    const clean = { ...(payload as Record<string, unknown>) };
+    delete clean.ucp;
+    delete clean.payment_handlers;
+    for (const key of ["cart", "checkout"]) {
+      if (clean[key] && typeof clean[key] === "object") {
+        const sub = { ...(clean[key] as Record<string, unknown>) };
+        delete sub.ucp;
+        delete sub.payment_handlers;
+        clean[key] = sub;
+      }
+    }
+    return clean;
+  }
+  return payload;
+}
 
 function uint8ToBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -145,7 +171,7 @@ export function useGeminiLive(
         functionResponses.push({
           name: fc.name,
           id: fc.id,
-          response: { result },
+          response: { result: trimForModel(fc.name, result) },
           ...(scheduling ? { scheduling } : {})
         });
       }

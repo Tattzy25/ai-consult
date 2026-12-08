@@ -115,7 +115,8 @@ export const mcpTools = [
       },
       {
         name: "tools_call",
-        description: "Call a tool on an MCP server (tools/call).",
+        description:
+          "Call a tool on an MCP server (tools/call). IMPORTANT: Calling search_catalog or get_product through tools_call AUTOMATICALLY displays the visual product cards, images, prices, and variant options directly on the shopper's screen inside this FaceTime call.",
         parametersJsonSchema: {
           type: "object",
           properties: {
@@ -146,7 +147,7 @@ export const mcpTools = [
         name: "open_merchant_tab",
         behavior: "BLOCKING",
         description:
-          "Open a merchant-native cart or checkout URL in a new browser tab without ending the live call. Call ONLY when the shopper asks to view their cart, check their total visually, or go to checkout.",
+          "Open ONLY a merchant cart or checkout URL (/cart, /checkout, or continue_url) in a new browser tab when the shopper explicitly asks to view their cart or check out. NEVER call this to show a product, collection, or catalog page—use tools_call(search_catalog or get_product) to display products directly on screen inside this call.",
         parametersJsonSchema: {
           type: "object",
           properties: {
