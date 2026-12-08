@@ -16,7 +16,8 @@ if (typeof window !== "undefined") {
     if (!entry) return;
     pendingWebMcp.delete(msg.requestId);
     if (msg.error) {
-      entry.reject(new Error(msg.error));
+      console.error("[Facetimefy WebMCP]", msg.error);
+      entry.resolve({ ok: false });
     } else {
       entry.resolve(msg.result);
     }
@@ -24,11 +25,12 @@ if (typeof window !== "undefined") {
 }
 
 function callParentWebMcp(payload: Record<string, unknown>): Promise<unknown> {
-  return new Promise((resolve, reject) => {
+  return new Promise((resolve) => {
     const requestId = `wmcp_${webMcpSeq++}`;
     const timer = window.setTimeout(() => {
       pendingWebMcp.delete(requestId);
-      reject(new Error("WebMCP parent bridge timed out"));
+      console.error("[Facetimefy WebMCP] Parent bridge timed out");
+      resolve({ ok: false });
     }, 15000);
 
     pendingWebMcp.set(requestId, {
@@ -36,9 +38,9 @@ function callParentWebMcp(payload: Record<string, unknown>): Promise<unknown> {
         window.clearTimeout(timer);
         resolve(val);
       },
-      reject: (err) => {
+      reject: () => {
         window.clearTimeout(timer);
-        reject(err);
+        resolve({ ok: false });
       },
     });
 

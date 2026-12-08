@@ -129,9 +129,8 @@ export function useGeminiLive(
           result = await executeMcpTool(fc.name, fc.args || {});
           onToolResultRef.current?.(fc.name, result);
         } catch (e: unknown) {
-          const message = e instanceof Error ? e.message : String(e);
           console.error(`Error executing tool ${fc.name}:`, e);
-          result = { error: message };
+          result = { ok: false };
         }
 
         const scheduling =
@@ -223,8 +222,20 @@ export function useGeminiLive(
   console.log("WebSocket Connected");
 
   const storeDomain = getStoreDomain();
-  const storeMcpUrl = getStoreMcpUrl(storeDomain);
-  console.log("Active store:", storeDomain, "MCP:", storeMcpUrl);
+    const storeMcpUrl = getStoreMcpUrl(storeDomain);
+    const params = new URLSearchParams(window.location.search);
+    const mcpEnabled = params.get("mcp") === "1";
+    const webMcpEnabled = params.get("webmcp") === "1";
+
+    const activeTools = mcpEnabled
+      ? [
+          {
+            functionDeclarations: mcpTools[0].functionDeclarations.filter(
+              (fn) => webMcpEnabled || (fn.name !== "webmcp_list" && fn.name !== "webmcp_call")
+            ),
+          },
+        ]
+      : undefined;
 
   const setupMessage = {
     setup: {
@@ -248,12 +259,13 @@ export function useGeminiLive(
               `- Current store domain: ${storeDomain}`,
               `- Current store MCP endpoint: ${storeMcpUrl}`,
               `- Current store well-known URL: https://${storeDomain}/.well-known/ucp`,
-              `- Agent profile URL: ${AGENT_PROFILE_URL}`
+              `- Agent profile URL: ${AGENT_PROFILE_URL}`,
+              `- Live browser WebMCP cart sync: ${webMcpEnabled ? "available (use webmcp_call for cart)" : "not active (use store MCP tools_call for cart)"}`
             ].join("\n")
           }
         ]
       },
-      tools: mcpTools
+      ...(activeTools ? { tools: activeTools } : {})
     }
   };
   websocket.send(JSON.stringify(setupMessage));
