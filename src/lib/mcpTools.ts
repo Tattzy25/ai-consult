@@ -2,6 +2,49 @@ export const AGENT_PROFILE_URL =
   "https://ucp-agent-profile.facetimefy.com/ucp/agent-profiles/2026-08-25/valid-with-capabilities.json";
 
 let rpcId = 1;
+let webMcpSeq = 1;
+const pendingWebMcp = new Map<
+  string,
+  { resolve: (value: unknown) => void; reject: (err: Error) => void }
+>();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || msg.type !== "FTAI_WEBMCP_RESULT" || !msg.requestId) return;
+    const entry = pendingWebMcp.get(msg.requestId);
+    if (!entry) return;
+    pendingWebMcp.delete(msg.requestId);
+    if (msg.error) {
+      entry.reject(new Error(msg.error));
+    } else {
+      entry.resolve(msg.result);
+    }
+  });
+}
+
+function callParentWebMcp(payload: Record<string, unknown>): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const requestId = `wmcp_${webMcpSeq++}`;
+    const timer = window.setTimeout(() => {
+      pendingWebMcp.delete(requestId);
+      reject(new Error("WebMCP parent bridge timed out"));
+    }, 15000);
+
+    pendingWebMcp.set(requestId, {
+      resolve: (val) => {
+        window.clearTimeout(timer);
+        resolve(val);
+      },
+      reject: (err) => {
+        window.clearTimeout(timer);
+        reject(err);
+      },
+    });
+
+    window.parent.postMessage({ ...payload, requestId }, "*");
+  });
+}
 
 export function getStoreDomain(): string {
   const params = new URLSearchParams(window.location.search);
@@ -96,6 +139,51 @@ export const mcpTools = [
         behavior: "BLOCKING",
         description:
           "Read the shopper's current on-screen commerce state (active product, visible products, selected options/variant, cart, checkout)."
+      },
+      {
+        name: "open_merchant_tab",
+        behavior: "BLOCKING",
+        description:
+          "Open a merchant-native cart or checkout URL in a new browser tab without ending the live call. Call ONLY when the shopper asks to view their cart, check their total visually, or go to checkout.",
+        parametersJsonSchema: {
+          type: "object",
+          properties: {
+            url: {
+              type: "string",
+              description: "Exact merchant cart or checkout URL (e.g. https://{store_domain}/cart or https://{store_domain}/checkout)."
+            },
+            label: {
+              type: "string",
+              description: "Short label for the destination (e.g. 'Open Cart' or 'Open Checkout')."
+            }
+          },
+          required: ["url", "label"]
+        }
+      },
+      {
+        name: "webmcp_list",
+        description:
+          "List live WebMCP tools registered on the shopper's current storefront page (including live browser cart tools like get_cart, create_cart, update_cart, cancel_cart, and store-specific tools)."
+      },
+      {
+        name: "webmcp_call",
+        description:
+          "Execute a storefront WebMCP tool in the shopper's live browser session so cart changes sync immediately with the storefront.",
+        parametersJsonSchema: {
+          type: "object",
+          properties: {
+            name: {
+              type: "string",
+              description: "Exact WebMCP tool name returned by webmcp_list (e.g. get_cart, create_cart, update_cart, cancel_cart)."
+            },
+            arguments: {
+              type: "object",
+              description: "Arguments object matching the WebMCP tool's inputSchema.",
+              additionalProperties: true
+            }
+          },
+          required: ["name"]
+        }
       }
     ]
   }
@@ -140,7 +228,25 @@ const mcpToolHandlers: Record<string, (args: Record<string, unknown>) => Promise
   get_screen_state: async () => {
     const { lastRaw, ...screen } = (window as any).LiveCommerce.snapshot();
     return screen;
-  }
+  },
+  open_merchant_tab: async (args) => {
+    const url = String(args.url);
+    const label = String(args.label);
+    const win = window.open(url, "_blank", "noopener,noreferrer");
+    return {
+      opened: Boolean(win),
+      popup_blocked: !win,
+      url,
+      label
+    };
+  },
+  webmcp_list: () => callParentWebMcp({ type: "FTAI_WEBMCP_LIST" }),
+  webmcp_call: (args) =>
+    callParentWebMcp({
+      type: "FTAI_WEBMCP_CALL",
+      name: String(args.name),
+      arguments: (args.arguments as Record<string, unknown>) || {}
+    })
 };
 
 export async function executeMcpTool(name: string, args: Record<string, unknown>) {

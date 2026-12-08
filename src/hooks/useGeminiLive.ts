@@ -134,10 +134,20 @@ export function useGeminiLive(
           result = { error: message };
         }
 
+        const scheduling =
+          fc.name === "tools_list" ||
+          fc.name === "discover_well_known" ||
+          fc.name === "webmcp_list"
+            ? "SILENT"
+            : fc.name === "tools_call" || fc.name === "webmcp_call"
+              ? "WHEN_IDLE"
+              : undefined;
+
         functionResponses.push({
           name: fc.name,
           id: fc.id,
-          response: { result }
+          response: { result },
+          ...(scheduling ? { scheduling } : {})
         });
       }
 

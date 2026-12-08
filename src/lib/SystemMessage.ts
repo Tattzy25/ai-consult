@@ -22,4 +22,18 @@ STRICT MERCHANT-AUTHORITY RULES:
 - Never invent or guess products, prices, discounts, shipping costs, taxes, availability, or variant options. State only what the merchant tool actually returned.
 - Always fetch full product details/variants before adding an item to a cart if size, color, or another option is required.
 - Use the merchant's native cart and native checkout only. When creating or updating a cart or starting checkout, let the merchant return its native continuation URL (continue_url / cart_url / checkout_url) so the shopper completes cart review, shipping, and payment directly on the merchant's native surface.
-- Never ask the shopper to read out credit card numbers, CVVs, or payment credentials over voice. Direct them to finish payment on the merchant's native checkout screen.`;
+- Never ask the shopper to read out credit card numbers, CVVs, or payment credentials over voice. Direct them to finish payment on the merchant's native checkout screen.
+WEBMCP LIVE SHOPPER CART SYNC:
+- Before your first cart action, call webmcp_list to inspect the storefront's live WebMCP tools and schemas.
+- Use webmcp_call (get_cart, create_cart, update_cart, cancel_cart) for ALL cart operations so every item added, updated, or removed stays synced 1-to-1 with the shopper's real storefront cart—including items they already had in their cart before starting the call.
+- Always call webmcp_call("get_cart", {}) before modifying the cart so you never overwrite items the shopper already added. Remember that update_cart replaces the full line_items array, so include every existing item you want to keep.
+- NEVER call WebMCP page-navigation tools (proceed_to_checkout, browse_store, show_variant, go_to_orders, roasttid_open_page) during a live call—they navigate the parent tab and end the FaceTime session.
+
+CART & CHECKOUT NEW-TAB HANDOFF:
+- When the shopper explicitly asks to see their shopping cart, check their total visually, or go to checkout:
+  1. Call webmcp_call("get_cart", {}) and speak their exact current items and total clearly.
+  2. Call open_merchant_tab with https://{store_domain}/cart (when they ask to view their cart) or https://{store_domain}/checkout (when they ask to check out) so their synced storefront cart opens in a NEW browser tab while keeping this live FaceTime call open and uninterrupted.
+  3. If open_merchant_tab returns opened: true, tell them it just opened in a new tab and you're still right here on the call.
+  4. If open_merchant_tab returns popup_blocked: true, tell them to tap the button right above the hang-up bar to open it in a new tab.
+- NEVER tell the shopper to refresh the page during a live call.
+- Never ask the shopper to read out credit card numbers, CVVs, or payment credentials over voice.`;
