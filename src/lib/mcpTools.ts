@@ -1,15 +1,48 @@
-export const MCP_SERVER_URL = "https://mcp-agents.tattty.com/mcp";
 export const AGENT_PROFILE_URL =
   "https://ucp-agent-profile.facetimefy.com/ucp/agent-profiles/2026-08-25/valid-with-capabilities.json";
 
 let rpcId = 1;
+
+export function getStoreDomain(): string {
+  const params = new URLSearchParams(window.location.search);
+  const explicit = params.get("shop") || params.get("domain");
+  if (explicit) {
+    return explicit.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  }
+
+  if (document.referrer) {
+    const refHost = new URL(document.referrer).hostname;
+    if (refHost && refHost !== window.location.hostname) {
+      return refHost;
+    }
+  }
+
+  const shopifyGlobal = (window as any).Shopify?.shop;
+  if (typeof shopifyGlobal === "string" && shopifyGlobal) {
+    return shopifyGlobal;
+  }
+
+  const canonical =
+    document.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.href ||
+    document.querySelector<HTMLMetaElement>('meta[property="og:url"]')?.content;
+  if (canonical) {
+    return new URL(canonical).hostname;
+  }
+
+  return window.location.hostname;
+}
+
+export function getStoreMcpUrl(storeDomain: string): string {
+  return `https://${storeDomain}/api/ucp/mcp`;
+}
 
 export const mcpTools = [
   {
     functionDeclarations: [
       {
         name: "discover_well_known",
-        description: "Fetch a merchant or platform /.well-known manifest URL to inspect its capabilities and MCP server endpoints.",
+        description:
+          "Fetch a merchant or platform /.well-known manifest URL to inspect its capabilities and MCP server endpoints.",
         parametersJsonSchema: {
           type: "object",
           properties: {
@@ -29,7 +62,7 @@ export const mcpTools = [
           properties: {
             server_url: {
               type: "string",
-              description: "MCP server endpoint URL."
+              description: "MCP server endpoint URL (e.g. https://{store_domain}/api/ucp/mcp)."
             }
           },
           required: ["server_url"]
@@ -60,7 +93,9 @@ export const mcpTools = [
       },
       {
         name: "get_screen_state",
-        description: "Read the shopper's current on-screen commerce state (active product, selected options/variant, page, cart, checkout)."
+        behavior: "BLOCKING",
+        description:
+          "Read the shopper's current on-screen commerce state (active product, visible products, selected options/variant, cart, checkout)."
       }
     ]
   }
@@ -77,8 +112,7 @@ export async function mcpRequest(serverUrl: string, method: string, params: Reco
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "Accept": "application/json, text/event-stream",
-      "UCP-Agent": `profile="${AGENT_PROFILE_URL}"`
+      "Accept": "application/json, text/event-stream"
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
@@ -103,7 +137,10 @@ const mcpToolHandlers: Record<string, (args: Record<string, unknown>) => Promise
       name: args.name,
       arguments: args.arguments
     }),
-  get_screen_state: async () => (window as any).LiveCommerce?.snapshot()
+  get_screen_state: async () => {
+    const { lastRaw, ...screen } = (window as any).LiveCommerce.snapshot();
+    return screen;
+  }
 };
 
 export async function executeMcpTool(name: string, args: Record<string, unknown>) {

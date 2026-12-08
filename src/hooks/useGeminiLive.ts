@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AGENT_PROFILE_URL, MCP_SERVER_URL, executeMcpTool, mcpTools } from "../lib/mcpTools";
+import {
+  AGENT_PROFILE_URL,
+  executeMcpTool,
+  getStoreDomain,
+  getStoreMcpUrl,
+  mcpTools
+} from "../lib/mcpTools";
 
 const TOKEN_ENDPOINT = "/api/token";
 const MODEL_NAME = "gemini-4-live";
@@ -204,33 +210,44 @@ export function useGeminiLive(
       wsRef.current = websocket;
 
       websocket.onopen = () => {
-        console.log("WebSocket Connected");
+  console.log("WebSocket Connected");
 
-        const setupMessage = {
-          setup: {
-            model: `models/${MODEL_NAME}`,
-            generationConfig: {
-              responseModalities: ["AUDIO"],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName }
-                }
-              }
-            },
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            systemInstruction: {
-              parts: [
-                {
-                  text: `${systemInstructionText}\nDefault MCP server URL: ${MCP_SERVER_URL}\nAgent profile URL: ${AGENT_PROFILE_URL}`
-                }
-              ]
-            },
-            tools: mcpTools
+  const storeDomain = getStoreDomain();
+  const storeMcpUrl = getStoreMcpUrl(storeDomain);
+  console.log("Active store:", storeDomain, "MCP:", storeMcpUrl);
+
+  const setupMessage = {
+    setup: {
+      model: `models/${MODEL_NAME}`,
+      generationConfig: {
+        responseModalities: ["AUDIO"],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName }
           }
-        };
-        websocket.send(JSON.stringify(setupMessage));
-        console.log("Configuration sent");
+        }
+      },
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      systemInstruction: {
+        parts: [
+          {
+            text: [
+              systemInstructionText,
+              `ACTIVE STORE CONTEXT:`,
+              `- Current store domain: ${storeDomain}`,
+              `- Current store MCP endpoint: ${storeMcpUrl}`,
+              `- Current store well-known URL: https://${storeDomain}/.well-known/ucp`,
+              `- Agent profile URL: ${AGENT_PROFILE_URL}`
+            ].join("\n")
+          }
+        ]
+      },
+      tools: mcpTools
+    }
+  };
+  websocket.send(JSON.stringify(setupMessage));
+  console.log("Configuration sent");
 
         micSource.connect(inputNode);
         inputNode.connect(silentGain);
